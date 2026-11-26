@@ -1,0 +1,1 @@
+Primera versión de la app Android: tareas, calendario, rutinas, avisos y sincronización con la web.
