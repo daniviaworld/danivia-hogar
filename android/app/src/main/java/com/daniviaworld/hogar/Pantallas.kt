@@ -83,6 +83,49 @@ data class EditorEstado(val tarea: Tarea?, val fecha: String = "")
 private val FMT_DIA_MES = DateTimeFormatter.ofPattern("d MMM", ES)
 private val FMT_MES_ANIO = DateTimeFormatter.ofPattern("LLLL yyyy", ES)
 
+/** Botón de selección con tamaño fijo: el texto nunca se parte ni se sale. */
+@Composable
+fun Opcion(
+    texto: String,
+    elegido: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = MaterialTheme.colorScheme
+    val forma = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .height(42.dp)
+            .clip(forma)
+            .background(if (elegido) c.primaryContainer else Color.Transparent)
+            .border(1.dp, if (elegido) c.primary else c.outline, forma)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            texto,
+            fontSize = 13.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            fontWeight = if (elegido) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (elegido) c.onPrimaryContainer else c.onSurface
+        )
+    }
+}
+
+/** Fila de opciones todas del mismo ancho, ocupando el ancho disponible. */
+@Composable
+fun FilaOpciones(opciones: List<Pair<String, String>>, actual: String, onElegir: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((valor, texto) in opciones) {
+            Opcion(texto, valor == actual, { onElegir(valor) }, Modifier.weight(1f))
+        }
+    }
+}
+
 fun etiquetaFecha(ds: String): String {
     if (ds.isEmpty()) return ""
     val d = LocalDate.parse(ds)
@@ -189,13 +232,11 @@ fun Principal(oscuro: Boolean, onTema: (Boolean) -> Unit, onNovedad: (Novedad) -
                         Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
                     }
                 }
-                Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(selected = persona == "todos", onClick = { persona = "todos" }, label = { Text("Todos") })
-                    FilterChip(selected = persona == "a", onClick = { persona = "a" }, label = { Text(nombres.first) })
-                    FilterChip(selected = persona == "b", onClick = { persona = "b" }, label = { Text(nombres.second) })
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    FilaOpciones(
+                        listOf("todos" to "Todos", "a" to nombres.first, "b" to nombres.second),
+                        persona
+                    ) { persona = it }
                 }
                 if (sinConexion) {
                     Text(
@@ -295,10 +336,15 @@ fun PantallaTareas(
             progress = { frac },
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-            FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Pendientes ${pend.size}") })
-            FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Hechas ${hechas.size}") })
-            FilterChip(selected = tab == 2, onClick = { tab = 2 }, label = { Text("Rutinas ${rutinas.size}") })
+        Box(Modifier.padding(bottom = 8.dp)) {
+            FilaOpciones(
+                listOf(
+                    "0" to "Pendientes ${pend.size}",
+                    "1" to "Hechas ${hechas.size}",
+                    "2" to "Rutinas ${rutinas.size}"
+                ),
+                tab.toString()
+            ) { tab = it.toInt() }
         }
 
         when (tab) {
@@ -469,10 +515,8 @@ fun PantallaCalendario(
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-            FilterChip(selected = modo == 0, onClick = { modo = 0 }, label = { Text("Semana") })
-            FilterChip(selected = modo == 1, onClick = { modo = 1 }, label = { Text("Mes") })
-            FilterChip(selected = modo == 2, onClick = { modo = 2 }, label = { Text("Año") })
+        Box(Modifier.padding(bottom = 4.dp)) {
+            FilaOpciones(listOf("0" to "Semana", "1" to "Mes", "2" to "Año"), modo.toString()) { modo = it.toInt() }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = { mover(-1) }) {

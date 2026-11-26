@@ -142,69 +142,69 @@ fun EditorSheet(estado: EditorEstado, nombres: Pair<String, String>, onCerrar: (
             )
 
             Etiqueta("Prioridad")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in 1..3) {
-                    FilterChip(selected = prio == p, onClick = { prio = p }, label = { Text(nombrePrio(p)) })
-                }
-            }
+            FilaOpciones(
+                listOf("1" to "Alta", "2" to "Media", "3" to "Baja"),
+                prio.toString()
+            ) { prio = it.toInt() }
 
             Etiqueta("Para")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = who == "both", onClick = { who = "both" }, label = { Text("Los dos") })
-                FilterChip(selected = who == "a", onClick = { who = "a" }, label = { Text(nombres.first) })
-                FilterChip(selected = who == "b", onClick = { who = "b" }, label = { Text(nombres.second) })
-            }
+            FilaOpciones(
+                listOf("both" to "Los dos", "a" to nombres.first, "b" to nombres.second),
+                who
+            ) { who = it }
 
             Etiqueta(if (repTipo.isEmpty()) "Fecha" else "Empieza el")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { verFecha = true }) {
-                    Text(if (due.isEmpty()) "Sin fecha" else esFecha(due))
-                }
-                FilterChip(selected = due == hoy(), onClick = { due = hoy() }, label = { Text("Hoy") })
-                FilterChip(
-                    selected = due == LocalDate.now().plusDays(1).toString(),
-                    onClick = { due = LocalDate.now().plusDays(1).toString() },
-                    label = { Text("Mañana") }
+            val manana = LocalDate.now().plusDays(1).toString()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Opcion(
+                    if (due.isEmpty()) "Sin fecha" else esFecha(due),
+                    due.isNotEmpty() && due != hoy() && due != manana,
+                    { verFecha = true },
+                    Modifier.weight(1.4f)
                 )
-                if (due.isNotEmpty() && repTipo.isEmpty()) {
-                    TextButton(onClick = { due = "" }) { Text("Quitar") }
-                }
+                Opcion("Hoy", due == hoy(), { due = hoy() }, Modifier.weight(1f))
+                Opcion("Mañana", due == manana, { due = manana }, Modifier.weight(1f))
+            }
+            if (due.isNotEmpty() && repTipo.isEmpty()) {
+                TextButton(onClick = { due = "" }) { Text("Quitar fecha") }
             }
 
             Etiqueta("Hora")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { verHora = true }) { Text(if (hora.isEmpty()) "Sin hora" else hora) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Opcion(
+                    if (hora.isEmpty()) "Sin hora" else hora,
+                    hora.isNotEmpty(),
+                    { verHora = true },
+                    Modifier.weight(1f)
+                )
                 if (hora.isNotEmpty()) {
-                    TextButton(onClick = { hora = ""; aviso = null }) { Text("Quitar") }
+                    Opcion("Quitar hora", false, { hora = ""; aviso = null }, Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
             }
 
             if (hora.isNotEmpty()) {
-                Etiqueta("Avisarme en el móvil")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val opciones = listOf<Pair<Int?, String>>(
-                        null to "No", 0 to "A la hora", 10 to "10 min antes", 30 to "30 min antes", 60 to "1 h antes"
-                    )
-                    for ((v, nombre) in opciones) {
-                        FilterChip(selected = aviso == v, onClick = { aviso = v }, label = { Text(nombre) })
-                    }
-                }
+                Etiqueta("Avisarme en el móvil (antes de la hora)")
+                FilaOpciones(
+                    listOf("n" to "No", "0" to "A la hora", "10" to "10 min", "30" to "30 min", "60" to "1 h"),
+                    aviso?.toString() ?: "n"
+                ) { aviso = it.toIntOrNull() }
             }
 
             Etiqueta("Repetir")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = repTipo == "", onClick = { repTipo = "" }, label = { Text("No") })
-                FilterChip(selected = repTipo == "dia", onClick = { repTipo = "dia" }, label = { Text("Cada día") })
-                FilterChip(selected = repTipo == "sem", onClick = { repTipo = "sem" }, label = { Text("Semanal") })
-                FilterChip(selected = repTipo == "mes", onClick = { repTipo = "mes" }, label = { Text("Mensual") })
-            }
+            FilaOpciones(
+                listOf("" to "No", "dia" to "Cada día", "sem" to "Semanal", "mes" to "Mensual"),
+                repTipo
+            ) { repTipo = it }
             if (repTipo == "sem") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (i in 0..6) {
-                        FilterChip(
-                            selected = i in dias,
-                            onClick = { dias = if (i in dias) dias - i else dias + i },
-                            label = { Text(DIAS_CORTO[i]) }
+                        Opcion(
+                            DIAS_LETRA[i],
+                            i in dias,
+                            { dias = if (i in dias) dias - i else dias + i },
+                            Modifier.weight(1f)
                         )
                     }
                 }
@@ -373,19 +373,13 @@ fun AjustesSheet(
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val ops = listOf("todos" to "De todos", "a" to nombres.first, "b" to nombres.second)
-                for ((v, n) in ops) {
-                    FilterChip(
-                        selected = disp == v,
-                        onClick = {
-                            disp = v
-                            Prefs.setDispositivo(ctx, v)
-                            Avisos.programar(ctx, tareas)
-                        },
-                        label = { Text(n) }
-                    )
-                }
+            FilaOpciones(
+                listOf("todos" to "De todos", "a" to nombres.first, "b" to nombres.second),
+                disp
+            ) { v ->
+                disp = v
+                Prefs.setDispositivo(ctx, v)
+                Avisos.programar(ctx, tareas)
             }
 
             HorizontalDivider()

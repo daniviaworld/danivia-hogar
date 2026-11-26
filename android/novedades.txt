@@ -1,1 +1,1 @@
-Primera versión de la app Android: tareas, calendario, rutinas, avisos y sincronización con la web.
+Botones y selectores con tamaño uniforme en todas las pantallas; corregido el botón Rutinas.
