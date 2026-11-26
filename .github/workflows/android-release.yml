@@ -1,0 +1,79 @@
+name: Android release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Leer versión
+        id: v
+        run: |
+          VERSION=$(tr -d '[:space:]' < android/version.txt)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "La versión v$VERSION ya existe: no hay nada que publicar."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Java 17
+        if: steps.v.outputs.skip != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.9
+        if: steps.v.outputs.skip != 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Android SDK
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Preparar firma
+        if: steps.v.outputs.skip != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/release.jks
+
+      - name: Compilar APK firmado
+        if: steps.v.outputs.skip != 'true'
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Publicar release
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          VERSION="${{ steps.v.outputs.version }}"
+          cp android/app/build/outputs/apk/release/app-release.apk danivia-hogar.apk
+          NOTES=$(cat android/novedades.txt 2>/dev/null || echo "Nueva versión $VERSION")
+          gh release create "v$VERSION" danivia-hogar.apk \
+            --title "Danivia Hogar $VERSION" \
+            --notes "$NOTES" \
+            --target "$GITHUB_SHA"
