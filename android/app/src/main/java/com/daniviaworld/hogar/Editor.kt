@@ -107,7 +107,11 @@ fun EditorSheet(estado: EditorEstado, nombres: Pair<String, String>, onCerrar: (
             "mes" -> Rep("mes")
             else -> null
         }
-        val base = t ?: Tarea(id = nuevoId(), created = System.currentTimeMillis())
+        val base = t ?: Tarea(
+            id = nuevoId(),
+            created = System.currentTimeMillis(),
+            autor = Repo.auth.currentUser?.email.orEmpty()
+        )
         Repo.guardar(
             base.copy(
                 title = tt, prio = prio, who = who, due = d, hora = horaFinal,
@@ -422,6 +426,7 @@ fun AjustesSheet(
             TextButton(
                 onClick = {
                     Cache.guardar(ctx, emptyList())
+                    Prefs.limpiarVistas(ctx)
                     Avisos.programar(ctx, emptyList())
                     Repo.auth.signOut()
                     onCerrar()

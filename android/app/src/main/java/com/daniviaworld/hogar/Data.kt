@@ -26,6 +26,13 @@ object Prefs {
     fun cache(ctx: Context): String? = sp(ctx).getString("cache", null)
     fun setCache(ctx: Context, v: String) = sp(ctx).edit().putString("cache", v).apply()
 
+    /** Tareas que este móvil ya conoce (para avisar solo de las nuevas). */
+    fun vistasListo(ctx: Context): Boolean = sp(ctx).contains("vistas")
+    fun vistas(ctx: Context): Set<String> =
+        HashSet(sp(ctx).getStringSet("vistas", emptySet()) ?: emptySet())
+    fun setVistas(ctx: Context, v: Set<String>) = sp(ctx).edit().putStringSet("vistas", HashSet(v)).apply()
+    fun limpiarVistas(ctx: Context) = sp(ctx).edit().remove("vistas").apply()
+
     fun alarmas(ctx: Context): Set<String> =
         HashSet(sp(ctx).getStringSet("alarmas", emptySet()) ?: emptySet())
 
@@ -93,6 +100,7 @@ object Repo {
             if (err != null) {
                 close(err)
             } else if (snap != null) {
+                if (snap.isEmpty && snap.metadata.isFromCache) return@addSnapshotListener
                 trySend(snap.documents.map { d -> tareaDesdeMapa(d.id, d.data ?: emptyMap()) })
             }
         }

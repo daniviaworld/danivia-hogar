@@ -1,1 +1,1 @@
-Botones y selectores con tamaño uniforme en todas las pantallas; corregido el botón Rutinas.
+Aviso en el móvil cuando se añade una tarea nueva. Botones uniformes en todas las pantallas.

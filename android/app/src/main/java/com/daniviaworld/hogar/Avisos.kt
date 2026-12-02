@@ -179,6 +179,79 @@ object Avisos {
     }
 }
 
+/** Aviso cuando la otra persona añade una tarea nueva. */
+object Nuevas {
+    const val CANAL = "nuevas"
+
+    private fun crearCanal(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CANAL) == null) {
+            val ch = NotificationChannel(CANAL, "Tareas nuevas", NotificationManager.IMPORTANCE_HIGH)
+            ch.description = "Aviso cuando se añade una tarea nueva"
+            nm.createNotificationChannel(ch)
+        }
+    }
+
+    fun revisar(ctx: Context, lista: List<Tarea>) {
+        val c = ctx.applicationContext
+        val ids = lista.map { it.id }.toSet()
+        if (!Prefs.vistasListo(c)) {
+            // Primera vez en este móvil: se anotan las que ya existen, sin avisar.
+            Prefs.setVistas(c, ids)
+            return
+        }
+        val vistas = Prefs.vistas(c)
+        val yo = Repo.auth.currentUser?.email.orEmpty()
+        val disp = Prefs.dispositivo(c)
+        val limite = System.currentTimeMillis() - 2 * 86_400_000L
+        val nuevas = lista.filter {
+            it.id !in vistas &&
+                it.created >= limite &&
+                (yo.isEmpty() || !it.autor.equals(yo, ignoreCase = true)) &&
+                (disp == "todos" || it.who == "both" || it.who == disp)
+        }
+        Prefs.setVistas(c, vistas + ids)
+        if (nuevas.isEmpty()) return
+        if (nuevas.size > 3) {
+            poner(c, "${nuevas.size} tareas nuevas", "Abre la app para verlas", "resumen")
+        } else {
+            for (t in nuevas) poner(c, "Nueva tarea: ${t.title}", detalle(t), t.id)
+        }
+    }
+
+    private fun detalle(t: Tarea): String {
+        val partes = ArrayList<String>()
+        if (t.rep != null) partes.add(repTexto(t.rep)) else if (t.due.isNotEmpty()) partes.add(etiquetaFecha(t.due))
+        if (t.hora.isNotEmpty()) partes.add(t.hora)
+        partes.add("Prioridad " + nombrePrio(t.prio).lowercase())
+        return partes.joinToString(" · ")
+    }
+
+    private fun poner(c: Context, titulo: String, texto: String, clave: String) {
+        crearCanal(c)
+        val nid = ("nueva" + clave).hashCode()
+        val abrir = PendingIntent.getActivity(
+            c, nid,
+            Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(c, CANAL)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle(titulo)
+            .setContentText(texto)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .setContentIntent(abrir)
+            .build()
+        try {
+            NotificationManagerCompat.from(c).notify(nid, n)
+        } catch (e: SecurityException) {
+            // sin permiso de notificaciones
+        }
+    }
+}
+
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getStringExtra("id") ?: return
@@ -227,6 +300,7 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         return try {
             val snap = FirebaseFirestore.getInstance().collection("tareas").get().await()
             val lista = snap.documents.map { d -> tareaDesdeMapa(d.id, d.data ?: emptyMap()) }
+            Nuevas.revisar(applicationContext, lista)
             Cache.guardar(applicationContext, lista)
             Avisos.programar(applicationContext, lista)
             Result.success()

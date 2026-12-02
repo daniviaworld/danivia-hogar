@@ -164,6 +164,7 @@ fun Principal(oscuro: Boolean, onTema: (Boolean) -> Unit, onNovedad: (Novedad) -
         try {
             Repo.tareasFlow().collect { l ->
                 sinConexion = false
+                Nuevas.revisar(ctx, l)
                 tareas = l
                 Cache.guardar(ctx, l)
                 Avisos.programar(ctx, l)

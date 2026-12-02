@@ -26,6 +26,7 @@ data class Tarea(
     val nota: String = "",
     val notaHecho: String = "",
     val hora: String = "",
+    val autor: String = "",
     val aviso: Int? = null,
     val rep: Rep? = null,
     val hechas: Set<String> = emptySet(),
@@ -118,6 +119,7 @@ fun tareaDesdeMapa(id: String, m: Map<String, Any?>): Tarea {
         nota = (m["nota"] as? String) ?: "",
         notaHecho = (m["notaHecho"] as? String) ?: "",
         hora = (m["hora"] as? String) ?: "",
+        autor = (m["autor"] as? String) ?: "",
         aviso = (m["aviso"] as? Number)?.toInt(),
         rep = rep,
         hechas = hm?.filter { verdadero(it.value) }?.keys ?: emptySet(),
@@ -137,6 +139,7 @@ fun Tarea.aMapa(): Map<String, Any> {
     if (nota.isNotEmpty()) m["nota"] = nota
     if (rep == null && notaHecho.isNotEmpty()) m["notaHecho"] = notaHecho
     if (hora.isNotEmpty()) m["hora"] = hora
+    if (autor.isNotEmpty()) m["autor"] = autor
     aviso?.let { m["aviso"] = it }
     rep?.let {
         m["rep"] = mapOf("tipo" to it.tipo, "dias" to it.dias)
